@@ -1,6 +1,6 @@
 use aiken/collection/list
 use aiken/crypto.{Hash, Sha2_256, sha2_256}
-use aiken/option.{choice, is_none}
+use aiken/option.{choice}
 // This code is sourced from https://github.com/aiken-lang/trees/blob/main/lib/aiken/trees/mt.ak
 //
 // A purely functional implementation of MerkleTrees that is suitable for
@@ -49,21 +49,6 @@ pub fn to_list(self: MerkleTree<a>) -> List<a> {
   }
 }
 
-test to_list_1() {
-  let items = []
-  to_list(from_list(items, identity)) == items
-}
-
-test to_list_2() {
-  let items = ["dog"]
-  to_list(from_list(items, identity)) == items
-}
-
-test to_list_3() {
-  let items = ["dog", "cat", "mouse"]
-  to_list(from_list(items, identity)) == items
-}
-
 /// Returns the [Root](#Root) of a given [MerkleTree](#MerkleTree).
 pub fn root(self: MerkleTree<a>) -> Root<a> {
   when self is {
@@ -71,35 +56,6 @@ pub fn root(self: MerkleTree<a>) -> Root<a> {
     Leaf { hash, .. } -> hash
     Node { root, .. } -> root
   }
-}
-
-test root_1() {
-  (
-    from_list([], identity)
-      |> root
-  ) == #""
-}
-
-test root_2() {
-  let dog = "dog"
-  let mt = from_list([dog], identity)
-  root(mt) == sha2_256(dog)
-}
-
-test root_3() {
-  let dog = "dog"
-  let cat = "cat"
-  let mouse = "mouse"
-
-  let hash =
-    "mouse"
-      |> sha2_256
-      |> bytearray.concat(sha2_256(cat), _)
-      |> sha2_256
-      |> bytearray.concat(sha2_256(dog), _)
-      |> sha2_256
-
-  root(from_list([dog, cat, mouse], identity)) == hash
 }
 
 /// Cheap equality of two [MerkleTrees](#MerkleTree) by comparing their root
@@ -117,35 +73,12 @@ pub fn size(self: MerkleTree<a>) -> Int {
   }
 }
 
-test size_1() {
-  let items = []
-  size(from_list(items, identity)) == 0
-}
-
-test size_2() {
-  let items = ["dog"]
-  size(from_list(items, identity)) == 1
-}
-
-test size_3() {
-  let items = ["dog", "cat", "mouse"]
-  size(from_list(items, identity)) == 3
-}
-
 /// Returns `True` when the tree has no elements. False otherwise.
 pub fn is_empty(self: MerkleTree<a>) -> Bool {
   when self is {
     Empty -> True
     _ -> False
   }
-}
-
-test is_empty_1() {
-  is_empty(from_list([], identity))
-}
-
-test is_empty_2() {
-  !is_empty(from_list(["dog"], identity))
 }
 
 /// Construct a membership [Proof](#Proof) from an element and a [MerkleTree](#MerkleTree).
@@ -184,24 +117,6 @@ fn do_get_proof(
   }
 }
 
-test get_proof_1() {
-  from_list([], identity)
-    |> get_proof("dog", identity)
-    |> is_none
-}
-
-test get_proof_2() {
-  from_list(["dog", "cat", "mouse", "horse", "pig", "bull"], identity)
-    |> get_proof("parrot", identity)
-    |> is_none
-}
-
-test get_proof_3() {
-  let mt = from_list(["dog"], identity)
-  expect Some(proof) = get_proof(mt, "dog", identity)
-  proof == [] && is_member(root(mt), "dog", proof, identity)
-}
-
 fn do_from_list(
   items: List<a>,
   len: Int,
@@ -232,41 +147,6 @@ fn do_from_list(
 /// preferably done off-chain.
 pub fn from_list(items: List<a>, serialise: fn(a) -> ByteArray) -> MerkleTree<a> {
   do_from_list(items, list.length(items), serialise)
-}
-
-test from_list_1() {
-  from_list([], identity) == Empty
-}
-
-test from_list_2() {
-  let dog = "dog"
-  from_list([dog], identity) == Leaf { value: dog, hash: sha2_256(dog) }
-}
-
-test from_3() {
-  let dog = "dog"
-  let cat = "cat"
-
-  from_list([dog, cat], identity) == Node {
-    root: combine(sha2_256(dog), sha2_256(cat)),
-    left: Leaf { value: dog, hash: sha2_256(dog) },
-    right: Leaf { value: cat, hash: sha2_256(cat) },
-  }
-}
-
-test from_list_4() {
-  let dog = "dog"
-  let cat = "cat"
-  let mouse = "mouse"
-
-  let root_hash =
-    sha2_256(mouse)
-      |> bytearray.concat(sha2_256(cat), _)
-      |> sha2_256
-      |> bytearray.concat(sha2_256(dog), _)
-      |> sha2_256
-
-  root(from_list([dog, cat, mouse], identity)) == root_hash
 }
 
 /// Check whether an element is part of a [MerkleTree](#MerkleTree) using only
@@ -305,46 +185,9 @@ pub fn verify_proof(
   }
 }
 
-test get_proof_is_member_1() {
-  let dog = "dog"
-  let cat = "cat"
-  let mouse = "mouse"
-  let mt = from_list([dog, cat, mouse], identity)
-
-  expect Some(dog_proof) = get_proof(mt, dog, identity)
-  expect Some(cat_proof) = get_proof(mt, cat, identity)
-  expect Some(mouse_proof) = get_proof(mt, mouse, identity)
-
-  let all_members =
-    is_member(root(mt), dog, dog_proof, identity)? && is_member(
-      root(mt),
-      cat,
-      cat_proof,
-      identity,
-    )? && is_member(root(mt), mouse, mouse_proof, identity)?
-
-  let check_sizes =
-    (list.length(dog_proof) == 1)? && (list.length(cat_proof) == 2)? && (list.length(
-      mouse_proof,
-    ) == 2)?
-
-  all_members? && check_sizes?
-}
-
-test get_proof_is_member_2() {
-  let dog = "dog"
-  let cat = "cat"
-  let mouse = "mouse"
-  let mt = from_list([dog, cat, mouse], identity)
-
-  expect Some(dog_proof) = get_proof(mt, dog, identity)
-
-  !is_member(root(mt), cat, dog_proof, identity)
-}
-
 // ----- Internal
 
-fn combine(left: Root<a>, right: Root<a>) -> Root<a> {
+pub fn combine(left: Root<a>, right: Root<a>) -> Root<a> {
   bytearray.concat(left, right)
     |> sha2_256
 }
