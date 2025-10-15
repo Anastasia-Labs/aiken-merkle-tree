@@ -1,3 +1,6 @@
+use aiken/collection/list
+use aiken/crypto.{Hash, Sha2_256, sha2_256}
+use aiken/option.{choice, is_none}
 // This code is sourced from https://github.com/aiken-lang/trees/blob/main/lib/aiken/trees/mt.ak
 //
 // A purely functional implementation of MerkleTrees that is suitable for
@@ -9,17 +12,14 @@
 //
 // The code ported to Aiken from [Hydra](https://github.com/input-output-hk/hydra/blob/master/plutus-merkle-tree/src/Plutus/MerkleTree.hs)
 
-use aiken/bytearray
-use aiken/hash.{Hash, Sha2_256, sha2_256}
-use aiken/list
-use aiken/option.{choice, is_none}
+use aiken/primitive/bytearray
 
 /// An opaque representation of a [MerkleTree](#MerkleTree). See
 /// [from_list](#from_list) to construct a tree from a list of elements.
 pub opaque type MerkleTree<a> {
   Empty
   Leaf { value: a, hash: Hash<Sha2_256, a> }
-  Node { root: Root, left: MerkleTree<a>, right: MerkleTree<a> }
+  Node { root: Root<a>, left: MerkleTree<a>, right: MerkleTree<a> }
 }
 
 /// A proof of existence in the tree. See:
@@ -30,72 +30,56 @@ pub opaque type MerkleTree<a> {
 pub type Proof<a> =
   List<ProofItem<a>>
 
-/// An opaque proof element.
-pub opaque type ProofItem<a> {
-  Left(Root)
-  Right(Root)
+pub type ProofItem<a> {
+  Left(Root<a>)
+  Right(Root<a>)
 }
 
-/// An opaque root. Use [to_hash](#to_hash) and
-/// [from_hash](#from_hash) to convert back-and-forth between this and
-/// classic hashes. This type exists mainly to disambiguate between standard
+/// This type exists mainly to disambiguate between standard
 /// value (leaf) hash from tree hashes.
-pub opaque type Root {
-  inner: ByteArray,
-}
+pub type Root<a> =
+  Hash<Sha2_256, a>
 
 /// Convert a [Root](#Root) into a simple [Hash](https://aiken-lang.github.io/stdlib/aiken/hash.html#Hash), when possible.
 ///
 /// Roots from empty trees have no hash whatsoever.
-pub fn to_hash(self: Root) -> Option<Hash<Sha2_256, a>> {
-  if self.inner == "" {
+pub fn to_hash(self: Root<a>) -> Option<Hash<Sha2_256, a>> {
+  if self == "" {
     None
   } else {
-    Some(self.inner)
+    Some(self)
   }
-}
-
-/// Convert any [Hash](https://aiken-lang.github.io/stdlib/aiken/hash.html#Hash) into a merkle [Root](#Root).
-///
-/// This operation is _unsafe_ unless you are sure that the given hash digest was produced from a valid merkle tree.
-pub fn from_hash(hash: Hash<alg, a>) -> Root {
-  Root(hash)
 }
 
 /// Deconstruct a [MerkleTree](#MerkleTree) back to a list of elements.
 pub fn to_list(self: MerkleTree<a>) -> List<a> {
   when self is {
-    Empty ->
-      []
-    Leaf { value, .. } ->
-      [value]
+    Empty -> []
+    Leaf { value, .. } -> [value]
     Node { left, right, .. } -> list.concat(to_list(left), to_list(right))
   }
 }
 
 test to_list_1() {
-  let items =
-    []
+  let items = []
   to_list(from_list(items, identity)) == items
 }
 
 test to_list_2() {
-  let items =
-    ["dog"]
+  let items = ["dog"]
   to_list(from_list(items, identity)) == items
 }
 
 test to_list_3() {
-  let items =
-    ["dog", "cat", "mouse"]
+  let items = ["dog", "cat", "mouse"]
   to_list(from_list(items, identity)) == items
 }
 
 /// Returns the [Root](#Root) of a given [MerkleTree](#MerkleTree).
-pub fn root(self: MerkleTree<a>) -> Root {
+pub fn root(self: MerkleTree<a>) -> Root<a> {
   when self is {
-    Empty -> Root("")
-    Leaf { hash, .. } -> Root(hash)
+    Empty -> ""
+    Leaf { hash, .. } -> hash
     Node { root, .. } -> root
   }
 }
@@ -110,7 +94,7 @@ test root_1() {
 test root_2() {
   let dog = "dog"
   let mt = from_list([dog], identity)
-  root(mt) == from_hash(sha2_256(dog))
+  root(mt) == sha2_256(dog)
 }
 
 test root_3() {
@@ -145,20 +129,17 @@ pub fn size(self: MerkleTree<a>) -> Int {
 }
 
 test size_1() {
-  let items =
-    []
+  let items = []
   size(from_list(items, identity)) == 0
 }
 
 test size_2() {
-  let items =
-    ["dog"]
+  let items = ["dog"]
   size(from_list(items, identity)) == 1
 }
 
 test size_3() {
-  let items =
-    ["dog", "cat", "mouse"]
+  let items = ["dog", "cat", "mouse"]
   size(from_list(items, identity)) == 3
 }
 
@@ -278,7 +259,7 @@ test from_3() {
   let cat = "cat"
 
   from_list([dog, cat], identity) == Node {
-    root: combine(Root(sha2_256(dog)), Root(sha2_256(cat))),
+    root: combine(sha2_256(dog), sha2_256(cat)),
     left: Leaf { value: dog, hash: sha2_256(dog) },
     right: Leaf { value: cat, hash: sha2_256(cat) },
   }
@@ -296,7 +277,7 @@ test from_list_4() {
       |> bytearray.concat(sha2_256(dog), _)
       |> sha2_256
 
-  root(from_list([dog, cat, mouse], identity)) == from_hash(root_hash)
+  root(from_list([dog, cat, mouse], identity)) == root_hash
 }
 
 /// Check whether an element is part of a [MerkleTree](#MerkleTree) using only
@@ -305,7 +286,7 @@ test from_list_4() {
 /// The proof (and verification) is guaranteed to be in log(n) of the size of
 /// the tree, which is / why such data-structures are interesting.
 pub fn is_member(
-  root: Root,
+  root: Root<a>,
   item: a,
   proof: Proof<a>,
   serialise: fn(a) -> ByteArray,
@@ -321,18 +302,16 @@ pub fn is_member(
 /// digest and tree root. Said differently, returns `True` when the
 /// original element is indeed part of the tree. Returns `False` otherwise.
 pub fn verify_proof(
-  root: Root,
+  root: Root<a>,
   item_hash: Hash<Sha2_256, a>,
   proof: Proof<a>,
 ) -> Bool {
   when proof is {
-    [] -> root == Root(item_hash)
+    [] -> root == item_hash
     [head, ..tail] ->
       when head is {
-        Left(left) ->
-          verify_proof(root, combine(left, Root(item_hash)).inner, tail)
-        Right(right) ->
-          verify_proof(root, combine(Root(item_hash), right).inner, tail)
+        Left(left) -> verify_proof(root, combine(left, item_hash), tail)
+        Right(right) -> verify_proof(root, combine(item_hash, right), tail)
       }
   }
 }
@@ -376,8 +355,7 @@ test get_proof_is_member_2() {
 
 // ----- Internal
 
-fn combine(left: Root, right: Root) -> Root {
-  bytearray.concat(left.inner, right.inner)
+fn combine(left: Root<a>, right: Root<a>) -> Root<a> {
+  bytearray.concat(left, right)
     |> sha2_256
-    |> Root
 }

@@ -3,12 +3,16 @@
     "title": "aiken-lang/aiken_merkle_tree",
     "description": "Aiken contracts for project 'aiken-lang/aiken-merkle-tree'",
     "version": "0.0.0",
-    "plutusVersion": "v2",
+    "plutusVersion": "v3",
+    "compiler": {
+      "name": "Aiken",
+      "version": "v1.1.19+e525483"
+    },
     "license": "Apache-2.0"
   },
   "validators": [
     {
-      "title": "sample.spend_validator",
+      "title": "sample.spend_validator.spend",
       "datum": {
         "title": "datum",
         "schema": {
@@ -21,15 +25,24 @@
           "$ref": "#/definitions/sample~1MyRedeemer"
         }
       },
-      "compiledCode": "590174010000323232323232323222232325333008323232323232333332322222332232333001001003002222533301c00113371e0120042646464a66603866e1d200000113330060063300d375c6040603400600a004266600c00c6601a00a6eb8c080c06800c008c068008c07c008c074004c018c00400c00888c00ccdc500100091b920010050010032001375c602200260220046eb0c03c004c020018dd7180680098030028a4c2c64a66601066e1d2000001132323232533300f3011002132498c8cc004004010894ccc044004526132330030033014002323253330103370e900000089919299980a980b8010a4c2c6eb8c054004c03800854ccc040cdc3a400400226464a66602a602e0042930b1bae3015001300e00216300e001301200116375c601e002601e0046eb0c034004c01801058c01800cc94ccc01ccdc3a400000226464a666018601c0042930b1bae300c0013005004163005003230053754002460066ea80055cd2ab9d5573caae7d5d0aba21",
-      "hash": "51f942407dea049abf875674c1787d787cdd619e76a298ff2611ea61"
+      "compiledCode": "59018a01010029800aba2aba1aab9faab9eaab9dab9a48888896600264653001300700198039804000cc01c0092225980099b8748008c01cdd500144ca60026016003300b300c0019b874800122259800980098059baa00789919192cc004c04800a264660020026eb0c04801088c966002005159800980398089baa0088999119914c00400a6e48dd7180c180c800cdd6180c000a00422259800800c4cdc780200144cc8966002601c60306ea800a33001005998039bae301b30193754004009001401519800802ccc01c010dd7180d980c9baa002800a00a405c6032002603400280c0c050dd5007911b92337140040026eb8c050c048dd5180a18091baa0088b202089919912cc004c02800a26464b3001301a002801c590181bae30180013015375400715980099b874800800a26464b3001301a002801c590181bae30180013015375400716404c8098c048dd500089801180b001980a001202630020028b2020375c6020002602000260186ea801e2c805060106ea800a2c8030600e00260066ea801e29344d95900101",
+      "hash": "67564adac11f4acb1a62eab82de0f8c271cea6518bf8edad2e7110f7"
+    },
+    {
+      "title": "sample.spend_validator.else",
+      "redeemer": {
+        "schema": {}
+      },
+      "compiledCode": "59018a01010029800aba2aba1aab9faab9eaab9dab9a48888896600264653001300700198039804000cc01c0092225980099b8748008c01cdd500144ca60026016003300b300c0019b874800122259800980098059baa00789919192cc004c04800a264660020026eb0c04801088c966002005159800980398089baa0088999119914c00400a6e48dd7180c180c800cdd6180c000a00422259800800c4cdc780200144cc8966002601c60306ea800a33001005998039bae301b30193754004009001401519800802ccc01c010dd7180d980c9baa002800a00a405c6032002603400280c0c050dd5007911b92337140040026eb8c050c048dd5180a18091baa0088b202089919912cc004c02800a26464b3001301a002801c590181bae30180013015375400715980099b874800800a26464b3001301a002801c590181bae30180013015375400716404c8098c048dd500089801180b001980a001202630020028b2020375c6020002602000260186ea801e2c805060106ea800a2c8030600e00260066ea801e29344d95900101",
+      "hash": "67564adac11f4acb1a62eab82de0f8c271cea6518bf8edad2e7110f7"
     }
   ],
   "definitions": {
     "ByteArray": {
       "dataType": "bytes"
     },
-    "List$aiken_merkle_tree/mt/ProofItem$ByteArray": {
+    "aiken_merkle_tree/mt/Proof$ByteArray": {
+      "title": "Proof<ByteArray>",
       "dataType": "list",
       "items": {
         "$ref": "#/definitions/aiken_merkle_tree~1mt~1ProofItem$ByteArray"
@@ -37,7 +50,6 @@
     },
     "aiken_merkle_tree/mt/ProofItem$ByteArray": {
       "title": "ProofItem",
-      "description": "An opaque proof element.",
       "anyOf": [
         {
           "title": "Left",
@@ -45,7 +57,7 @@
           "index": 0,
           "fields": [
             {
-              "$ref": "#/definitions/aiken_merkle_tree~1mt~1Root"
+              "$ref": "#/definitions/ByteArray"
             }
           ]
         },
@@ -55,16 +67,11 @@
           "index": 1,
           "fields": [
             {
-              "$ref": "#/definitions/aiken_merkle_tree~1mt~1Root"
+              "$ref": "#/definitions/ByteArray"
             }
           ]
         }
       ]
-    },
-    "aiken_merkle_tree/mt/Root": {
-      "title": "Root",
-      "description": "An opaque root. Use [to_hash](#to_hash) and\n [from_hash](#from_hash) to convert back-and-forth between this and\n classic hashes. This type exists mainly to disambiguate between standard\n value (leaf) hash from tree hashes.",
-      "dataType": "bytes"
     },
     "sample/MyDatum": {
       "title": "MyDatum",
@@ -76,7 +83,7 @@
           "fields": [
             {
               "title": "merkle_root",
-              "$ref": "#/definitions/aiken_merkle_tree~1mt~1Root"
+              "$ref": "#/definitions/ByteArray"
             }
           ]
         }
@@ -92,7 +99,7 @@
           "fields": [
             {
               "title": "my_proof",
-              "$ref": "#/definitions/List$aiken_merkle_tree~1mt~1ProofItem$ByteArray"
+              "$ref": "#/definitions/aiken_merkle_tree~1mt~1Proof$ByteArray"
             },
             {
               "title": "user_data",
