@@ -14,9 +14,9 @@ use aiken/option.{choice, is_none}
 
 use aiken/primitive/bytearray
 
-/// An opaque representation of a [MerkleTree](#MerkleTree). See
+/// A representation of a [MerkleTree](#MerkleTree). See
 /// [from_list](#from_list) to construct a tree from a list of elements.
-pub opaque type MerkleTree<a> {
+pub type MerkleTree<a> {
   Empty
   Leaf { value: a, hash: Hash<Sha2_256, a> }
   Node { root: Root<a>, left: MerkleTree<a>, right: MerkleTree<a> }
@@ -39,17 +39,6 @@ pub type ProofItem<a> {
 /// value (leaf) hash from tree hashes.
 pub type Root<a> =
   Hash<Sha2_256, a>
-
-/// Convert a [Root](#Root) into a simple [Hash](https://aiken-lang.github.io/stdlib/aiken/hash.html#Hash), when possible.
-///
-/// Roots from empty trees have no hash whatsoever.
-pub fn to_hash(self: Root<a>) -> Option<Hash<Sha2_256, a>> {
-  if self == "" {
-    None
-  } else {
-    Some(self)
-  }
-}
 
 /// Deconstruct a [MerkleTree](#MerkleTree) back to a list of elements.
 pub fn to_list(self: MerkleTree<a>) -> List<a> {
@@ -85,10 +74,10 @@ pub fn root(self: MerkleTree<a>) -> Root<a> {
 }
 
 test root_1() {
-  from_list([], identity)
-    |> root
-    |> to_hash
-    |> is_none
+  (
+    from_list([], identity)
+      |> root
+  ) == #""
 }
 
 test root_2() {
@@ -110,7 +99,7 @@ test root_3() {
       |> bytearray.concat(sha2_256(dog), _)
       |> sha2_256
 
-  to_hash(root(from_list([dog, cat, mouse], identity))) == Some(hash)
+  root(from_list([dog, cat, mouse], identity)) == hash
 }
 
 /// Cheap equality of two [MerkleTrees](#MerkleTree) by comparing their root
